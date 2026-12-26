@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>返工出席紀錄與出糧統計</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .sticky-col-left {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+    .sticky-col-right {
+      position: sticky;
+      right: 0;
+      z-index: 10;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+      .print-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+      }
+      .matrix-scroll {
+        overflow: visible !important;
+      }
+      table {
+        font-size: 9px !important;
+      }
+      .sticky-col-left, .sticky-col-right {
+        position: static !important;
+      }
+    }
+    /* Custom thin scrollbar for matrix */
+    .matrix-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .matrix-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 999px;
+    }
+    .matrix-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+    .matrix-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">返工出席紀錄與出糧統計</h1>
+          <p class="text-xs text-slate-500" id="headerSiteLabel">資料自動儲存於此裝置</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex bg-slate-100 p-1 rounded-xl w-full sm:w-auto" role="tablist">
+        <button data-tab="daily" class="tab-btn flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-600 shadow-sm">
+          每日登記
+        </button>
+        <button data-tab="monthly" class="tab-btn flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
+          月度總表
+        </button>
+        <button data-tab="staff" class="tab-btn flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
+          員工與設定
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-5 pb-20">
+    <!-- TAB 1: DAILY LOG -->
+    <section id="tab-daily" class="space-y-5">
+      <!-- Date & Quick Controls -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <button id="prevDayBtn" type="button" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 active:scale-95 transition" title="前一日">
+            <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <input id="dailyDateInput" type="date" class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button id="nextDayBtn" type="button" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 active:scale-95 transition" title="後一日">
+            <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+          <button id="todayBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">
+            今日
+          </button>
+          <span id="dailyWeekdayLabel" class="hidden sm:inline-block text-sm font-medium text-indigo-600 ml-1"></span>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="markAllFullBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold border border-emerald-200 transition">
+            全部設為全日
+          </button>
+          <button id="clearDayBtn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200 transition">
+            清空當日
+          </button>
+        </div>
+      </div>
+
+      <!-- Daily KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">出席率</p>
+          <p class="text-2xl font-bold text-indigo-600 mt-1" id="kpiRate">0%</p>
+          <p class="text-xs text-slate-400 mt-0.5" id="kpiHeadcount">0 / 0 人有返工</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">當日總工數</p>
+          <p class="text-2xl font-bold text-emerald-600 mt-1" id="kpiUnits">0 工</p>
+          <p class="text-xs text-slate-400 mt-0.5" id="kpiBreakdown">全日 0｜半日 0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">當日總 OT</p>
+          <p class="text-2xl font-bold text-amber-600 mt-1" id="kpiOT">0 小時</p>
+          <p class="text-xs text-slate-400 mt-0.5" id="kpiOTCount">0 人有 OT</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">缺席 / 休息</p>
+          <p class="text-2xl font-bold text-slate-600 mt-1" id="kpiAbsent">0 人</p>
+          <p class="text-xs text-slate-400 mt-0.5">只計在職員工</p>
+        </div>
+      </div>
+
+      <!-- Employee Attendance Cards + Message Generator Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left: Attendance List -->
+        <div class="lg:col-span-7 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-700">員工打卡紀錄</h2>
+            <span class="text-xs text-slate-500">全日 = 1工｜上午／下午 = 0.5工</span>
+          </div>
+          <div id="dailyEmployeeList" class="space-y-3"></div>
+          <div id="noStaffWarning" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center">
+            <p class="text-sm font-semibold text-amber-800">暫未有在職員工名單</p>
+            <p class="text-xs text-amber-700 mt-1">請先去「員工與設定」新增員工姓名。</p>
+            <button type="button" id="goToStaffBtn" class="mt-3 px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition">
+              前往新增員工
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Auto-Generated Message -->
+        <div class="lg:col-span-5 lg:sticky lg:top-20">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-indigo-600 text-white px-4 py-3 flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold">自動產生出糧訊息</h2>
+                <p class="text-xs text-indigo-100">每次更改出席或 OT 即時更新</p>
+              </div>
+              <span class="text-xs bg-indigo-500/80 px-2.5 py-1 rounded-full font-medium">WhatsApp / 短訊</span>
+            </div>
+
+            <div class="p-4 space-y-3">
+              <div class="flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-600">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                  <input type="checkbox" id="optIncludeAbsent" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked />
+                  顯示缺席／休息員工
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                  <input type="checkbox" id="optIncludeRate" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked />
+                  顯示出席率與總工數
+                </label>
+              </div>
+
+              <textarea id="generatedMessage" rows="12" readonly class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y font-normal"></textarea>
+
+              <div class="flex gap-2">
+                <button id="copyMessageBtn" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                  </svg>
+                  一鍵複製訊息
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MONTHLY REPORT -->
+    <section id="tab-monthly" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
+        <div class="flex items-center gap-2">
+          <button id="prevMonthBtn" type="button" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 transition" title="上個月">
+            <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <input id="monthInput" type="month" class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button id="nextMonthBtn" type="button" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 transition" title="下個月">
+            <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="copyMonthlyMsgBtn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold border border-indigo-200 transition">
+            複製月結摘要
+          </button>
+          <button id="exportCsvBtn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+            匯出 Excel (CSV)
+          </button>
+          <button id="printBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">
+            列印 / PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Monthly KPI Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-card">
+          <p class="text-xs font-medium text-slate-500">本月總工數</p>
+          <p class="text-2xl font-bold text-emerald-600 mt-1" id="mKpiUnits">0 工</p>
+          <p class="text-xs text-slate-400 mt-0.5" id="mKpiDetail">全日 0｜半日 0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-card">
+          <p class="text-xs font-medium text-slate-500">本月總 OT</p>
+          <p class="text-2xl font-bold text-amber-600 mt-1" id="mKpiOT">0 小時</p>
+          <p class="text-xs text-slate-400 mt-0.5">OT1–OT6 累計</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-card">
+          <p class="text-xs font-medium text-slate-500">有紀錄日數</p>
+          <p class="text-2xl font-bold text-indigo-600 mt-1" id="mKpiDays">0 日</p>
+          <p class="text-xs text-slate-400 mt-0.5" id="mKpiAvgRate">平均出席率 0%</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-card">
+          <p class="text-xs font-medium text-slate-500">顯示員工</p>
+          <p class="text-2xl font-bold text-slate-700 mt-1" id="mKpiStaff">0 人</p>
+          <p class="text-xs text-slate-400 mt-0.5">含本月有紀錄的離職員工</p>
+        </div>
+      </div>
+
+      <!-- Matrix Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-card">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800" id="monthlyTableTitle">月度出席總表</h2>
+            <p class="text-xs text-slate-500 no-print">撳任何一格可以直接跳去當日修改紀錄</p>
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">全日 (1工)</span>
+            <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-semibold">上午 (0.5工)</span>
+            <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-semibold">下午 (0.5工)</span>
+            <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">OT1–OT6</span>
+          </div>
+        </div>
+
+        <div class="matrix-scroll overflow-x-auto">
+          <table id="monthlyMatrixTable" class="w-full border-collapse text-xs text-center"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STAFF & SETTINGS -->
+    <section id="tab-staff" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Staff Management -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">員工名單管理</h2>
+            <p class="text-xs text-slate-500 mt-0.5">新增或管理需要點名出糧嘅員工；「停用」會喺每日登記隱藏，但保留過往月表紀錄。</p>
+          </div>
+
+          <form id="addStaffForm" class="flex gap-2">
+            <input id="newStaffName" type="text" placeholder="輸入員工姓名（例如：陳大文）" maxlength="30" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition whitespace-nowrap">
+              新增員工
+            </button>
+          </form>
+
+          <div id="staffManageList" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden"></div>
+        </div>
+
+        <!-- Settings & Backup -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <h2 class="text-base font-bold text-slate-900">訊息設定</h2>
+            <div>
+              <label for="siteNameInput" class="block text-xs font-semibold text-slate-600 mb-1">地點／項目名稱（可留空）</label>
+              <input id="siteNameInput" type="text" placeholder="例如：太古城 A 座裝修工程" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="msgFooterInput" class="block text-xs font-semibold text-slate-600 mb-1">訊息結尾備註（可留空）</label>
+              <input id="msgFooterInput" type="text" placeholder="例如：以上資料供出糧核對，如有錯漏請告知。" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <button id="saveSettingsBtn" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold transition">
+              儲存設定
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <h2 class="text-base font-bold text-slate-900">資料備份與還原</h2>
+            <p class="text-xs text-slate-500">所有資料儲存喺呢部裝置嘅瀏覽器。建議每個月底下載備份檔保存，換電話／電腦時可以還原。</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="exportJsonBtn" type="button" class="py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition">
+                下載備份 (JSON)
+              </button>
+              <label class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold text-center cursor-pointer transition">
+                匯入備份 (JSON)
+                <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+              </label>
+            </div>
+            <button id="resetAllBtn" type="button" class="w-full py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
+              清空全部紀錄與資料
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- In-page Confirmation Modal -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <h3 id="modalTitle" class="text-base font-bold text-slate-900">確認操作</h3>
+      <p id="modalMessage" class="text-sm text-slate-600 leading-relaxed"></p>
+      <div class="flex gap-2 justify-end pt-1">
+        <button id="modalCancelBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition">
+          取消
+        </button>
+        <button id="modalConfirmBtn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-sm font-semibold text-white transition">
+          確定
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-page Rename Modal -->
+  <div id="renameModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <h3 class="text-base font-bold text-slate-900">修改員工姓名</h3>
+      <input id="renameInput" type="text" maxlength="30" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      <div class="flex gap-2 justify-end">
+        <button id="renameCancelBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition">
+          取消
+        </button>
+        <button id="renameSaveBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-sm font-semibold text-white transition">
+          儲存
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200 translate-y-2 no-print">
+    <div class="bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2">
+      <span id="toastText"></span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'hk_work_attendance_v1';
+      const WEEKDAYS_ZH = ['日', '一', '二', '三', '四', '五', '六'];
+
+      function getTodayStr() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function getCurrentMonthStr() {
+        return getTodayStr().slice(0, 7);
+      }
+
+      function defaultState() {
+        return {
+          employees: [
+            { id: 'emp_1', name: '陳大文', active: true },
+            { id: 'emp_2', name: '李小明', active: true },
+            { id: 'emp_3', name: '張美玲', active: true }
+          ],
+          records: {},
+          settings: {
+            siteName: '',
+            msgFooter: '以上資料供出糧核對，如有錯漏請告知。',
+            includeAbsent: true,
+            includeRate: true
+          }
+        };
+      }
+
+      let state = loadState();
+      let currentTab = 'daily';
+      let currentDate = getTodayStr();
+      let currentMonth = getCurrentMonthStr();
+      let pendingConfirmAction = null;
+      let pendingRenameId = null;
+      let toastTimer = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return defaultState();
+          const def = defaultState();
+          return {
+            employees: Array.isArray(parsed.employees) ? parsed.employees : def.employees,
+            records: parsed.records && typeof parsed.records === 'object' ? parsed.records : {},
+            settings: { ...def.settings, ...(parsed.settings || {}) }
+          };
+        } catch (e) {
+          return defaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage quota / sandbox restrictions silently
+        }
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        const text = document.getElementById('toastText');
+        text.textContent = msg;
+        toast.classList.remove('opacity-0', 'translate-y-2');
+        toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove('opacity-100', 'translate-y-0');
+          toast.classList.add('opacity-0', 'translate-y-2');
+        }, 2200);
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalMessage').textContent = message;
+        pendingConfirmAction = onConfirm;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        pendingConfirmAction = null;
+        document.getElementById('confirmModal').classList.add('hidden');
+      }
+
+      function copyText(text, successMsg) {
+        if (!text) return;
+        const fallback = () => {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            showToast(successMsg);
+          } catch (e) {
+            showToast('複製失敗，請手動選取文字複製');
+          }
+          document.body.removeChild(ta);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast(successMsg);
+          }).catch(fallback);
+        } else {
+          fallback();
+        }
+      }
+
+      function parseDateStr(dateStr) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function formatDateZh(dateStr) {
+        const d = parseDateStr(dateStr);
+        const w = WEEKDAYS_ZH[d.getDay()];
+        return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日（${w}）`;
+      }
+
+      function shiftDate(dateStr, deltaDays) {
+        const d = parseDateStr(dateStr);
+        d.setDate(d.getDate() + deltaDays);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function shiftMonth(monthStr, deltaMonths) {
+        const [y, m] = monthStr.split('-').map(Number);
+        const d = new Date(y, m - 1 + deltaMonths, 1);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      }
+
+      function getRecord(dateStr, empId) {
+        const dayRec = state.records[dateStr];
+        if (!dayRec || !dayRec[empId]) return { status: 'none', ot: 0 };
+        return dayRec[empId];
+      }
+
+      function setRecord(dateStr, empId, updates) {
+        if (!state.records[dateStr]) state.records[dateStr] = {};
+        const prev = state.records[dateStr][empId] || { status: 'none', ot: 0 };
+        const next = { ...prev, ...updates };
+        if (next.status === 'none') {
+          next.ot = 0;
+          delete state.records[dateStr][empId];
+          if (Object.keys(state.records[dateStr]).length === 0) {
+            delete state.records[dateStr];
+          }
+        } else {
+          state.records[dateStr][empId] = next;
+        }
+        saveState();
+      }
+
+      function statusToLabel(status) {
+        if (status === 'full') return '全日';
+        if (status === 'am') return '上午';
+        if (status === 'pm') return '下午';
+        return '缺席';
+      }
+
+      function statusToUnits(status) {
+        if (status === 'full') return 1;
+        if (status === 'am' || status === 'pm') return 0.5;
+        return 0;
+      }
+
+      function otLabel(ot) {
+        const n = Number(ot) || 0;
+        return n > 0 ? `OT${n}` : '';
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // Switch Tabs
+      function switchTab(tab) {
+        currentTab = tab;
+        ['daily', 'monthly', 'staff'].forEach(t => {
+          const sec = document.getElementById(`tab-${t}`);
+          const btn = document.querySelector(`.tab-btn[data-tab="${t}"]`);
+          if (t === tab) {
+            sec.classList.remove('hidden');
+            btn.classList.add('bg-white', 'text-indigo-600', 'shadow-sm');
+            btn.classList.remove('text-slate-600');
+          } else {
+            sec.classList.add('hidden');
+            btn.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm');
+            btn.classList.add('text-slate-600');
+          }
+        });
+        renderAll();
+      }
+
+      function renderHeader() {
+        const label = document.getElementById('headerSiteLabel');
+        label.textContent = state.settings.siteName
+          ? `${state.settings.siteName}｜資料自動儲存於此裝置`
+          : '資料自動儲存於此裝置';
+      }
+
+      // Render Daily Tab
+      function renderDaily() {
+        const dateInput = document.getElementById('dailyDateInput');
+        dateInput.value = currentDate;
+        const dObj = parseDateStr(currentDate);
+        document.getElementById('dailyWeekdayLabel').textContent = `星期${WEEKDAYS_ZH[dObj.getDay()]}`;
+
+        const activeStaff = state.employees.filter(e => e.active);
+        const listEl = document.getElementById('dailyEmployeeList');
+        const noStaffEl = document.getElementById('noStaffWarning');
+
+        if (activeStaff.length === 0) {
+          listEl.innerHTML = '';
+          noStaffEl.classList.remove('hidden');
+        } else {
+          noStaffEl.classList.add('hidden');
+          listEl.innerHTML = activeStaff.map(emp => {
+            const rec = getRecord(currentDate, emp.id);
+            const isWorked = rec.status !== 'none';
+            const statusBtns = [
+              { val: 'none', label: '缺席/休息', activeCls: 'bg-slate-700 text-white border-slate-700' },
+              { val: 'full', label: '全日', activeCls: 'bg-emerald-600 text-white border-emerald-600' },
+              { val: 'am', label: '上午', activeCls: 'bg-sky-600 text-white border-sky-600' },
+              { val: 'pm', label: '下午', activeCls: 'bg-purple-600 text-white border-purple-600' }
+            ].map(b => {
+              const selected = rec.status === b.val;
+              const cls = selected
+                ? b.activeCls
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+              return `<button type="button" data-action="status" data-emp="${escapeHtml(emp.id)}" data-val="${b.val}" class="px-2.5 py-2 rounded-xl border text-xs font-semibold transition flex-1 ${cls}">${b.label}</button>`;
+            }).join('');
+
+            const otBtns = [0, 1, 2, 3, 4, 5, 6].map(n => {
+              const selected = Number(rec.ot || 0) === n;
+              const cls = selected
+                ? (n === 0 ? 'bg-slate-700 text-white border-slate-700' : 'bg-amber-500 text-white border-amber-500 shadow-sm')
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-amber-50';
+              return `<button type="button" data-action="ot" data-emp="${escapeHtml(emp.id)}" data-val="${n}" ${isWorked ? '' : 'disabled'} class="px-2 py-1.5 rounded-lg border text-xs font-semibold transition min-w-[42px] ${cls} ${isWorked ? '' : 'opacity-40 cursor-not-allowed'}">${n === 0 ? '無OT' : `OT${n}`}</button>`;
+            }).join('');
+
+            let badge = '<span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">缺席</span>';
+            if (rec.status === 'full') badge = '<span class="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">全日 (1工)</span>';
+            if (rec.status === 'am') badge = '<span class="text-xs px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 font-semibold">上午 (0.5工)</span>';
+            if (rec.status === 'pm') badge = '<span class="text-xs px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 font-semibold">下午 (0.5工)</span>';
+            if (rec.ot > 0) badge += ` <span class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">OT${rec.ot}</span>`;
+
+            return `
+              <div class="bg-white rounded-2xl border ${isWorked ? 'border-slate-200' : 'border-slate-200/80'} p-4 shadow-sm space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-8 h-8 rounded-full ${isWorked ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'} font-bold text-xs flex items-center justify-center shrink-0">
+                      ${escapeHtml(emp.name.slice(0, 1))}
+                    </span>
+                    <span class="font-bold text-slate-900 truncate">${escapeHtml(emp.name)}</span>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">${badge}</div>
+                </div>
+                <div class="flex gap-1.5">${statusBtns}</div>
+                <div class="flex items-center gap-2 flex-wrap pt-0.5">
+                  <span class="text-xs font-medium text-slate-500 shrink-0">加班 OT：</span>
+                  <div class="flex gap-1 flex-wrap">${otBtns}</div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // Compute KPIs
+        let workedCount = 0;
+        let fullCount = 0;
+        let halfCount = 0;
+        let totalUnits = 0;
+        let totalOT = 0;
+        let otCount = 0;
+
+        activeStaff.forEach(emp => {
+          const rec = getRecord(currentDate, emp.id);
+          if (rec.status !== 'none') {
+            workedCount++;
+            totalUnits += statusToUnits(rec.status);
+            if (rec.status === 'full') fullCount++;
+            else halfCount++;
+            const ot = Number(rec.ot) || 0;
+            if (ot > 0) {
+              totalOT += ot;
+              otCount++;
+            }
+          }
+        });
+
+        const totalStaff = activeStaff.length;
+        const rate = totalStaff > 0 ? ((workedCount / totalStaff) * 100) : 0;
+        const absentCount = Math.max(0, totalStaff - workedCount);
+
+        document.getElementById('kpiRate').textContent = `${rate % 1 === 0 ? rate.toFixed(0) : rate.toFixed(1)}%`;
+        document.getElementById('kpiHeadcount').textContent = `${workedCount} / ${totalStaff} 人有返工`;
+        document.getElementById('kpiUnits').textContent = `${totalUnits % 1 === 0 ? totalUnits : totalUnits.toFixed(1)} 工`;
+        document.getElementById('kpiBreakdown').textContent = `全日 ${fullCount}｜半日 ${halfCount}`;
+        document.getElementById('kpiOT').textContent = `${totalOT} 小時`;
+        document.getElementById('kpiOTCount').textContent = `${otCount} 人有 OT`;
+        document.getElementById('kpiAbsent').textContent = `${absentCount} 人`;
+
+        // Sync message options checkboxes
+        document.getElementById('optIncludeAbsent').checked = !!state.settings.includeAbsent;
+        document.getElementById('optIncludeRate').checked = !!state.settings.includeRate;
+
+        // Generate message
+        const lines = [];
+        lines.push(`【返工出席紀錄】${formatDateZh(currentDate)}`);
+        if (state.settings.siteName) {
+          lines.push(`地點：${state.settings.siteName}`);
+        }
+        if (state.settings.includeRate) {
+          const rateStr = rate % 1 === 0 ? rate.toFixed(0) : rate.toFixed(1);
+          const unitStr = totalUnits % 1 === 0 ? totalUnits : totalUnits.toFixed(1);
+          lines.push(`出席率：${workedCount}/${totalStaff} 人 (${rateStr}%)｜總工數：${unitStr} 工｜總OT：${totalOT} 小時`);
+        }
+        lines.push('');
+
+        if (activeStaff.length === 0) {
+          lines.push('（暫未設定員工名單）');
+        } else {
+          let shownAny = false;
+          activeStaff.forEach(emp => {
+            const rec = getRecord(currentDate, emp.id);
+            if (rec.status === 'none') {
+              if (state.settings.includeAbsent) {
+                lines.push(`・${emp.name}：休息／缺席`);
+                shownAny = true;
+              }
+            } else {
+              const sLabel = statusToLabel(rec.status);
+              const otStr = rec.ot > 0 ? ` + OT${rec.ot}` : '';
+              lines.push(`・${emp.name}：${sLabel}${otStr}`);
+              shownAny = true;
+            }
+          });
+          if (!shownAny) {
+            lines.push('（當日暫無出席紀錄）');
+          }
+        }
+
+        if (state.settings.msgFooter) {
+          lines.push('');
+          lines.push(state.settings.msgFooter);
+        }
+
+        document.getElementById('generatedMessage').value = lines.join('\n');
+      }
+
+      // Compute monthly data helper
+      function getMonthData(monthStr) {
+        const [y, m] = monthStr.split('-').map(Number);
+        const daysInMonth = new Date(y, m, 0).getDate();
+        const dateKeys = [];
+        for (let d = 1; d <= daysInMonth; d++) {
+          dateKeys.push(`${monthStr}-${String(d).padStart(2, '0')}`);
+        }
+
+        // Show active employees + inactive employees that have records in this month
+        const staffList = state.employees.filter(emp => {
+          if (emp.active) return true;
+          return dateKeys.some(dk => state.records[dk] && state.records[dk][emp.id]);
+        });
+
+        let monthTotalUnits = 0;
+        let monthTotalFull = 0;
+        let monthTotalHalf = 0;
+        let monthTotalOT = 0;
+        let recordedDays = 0;
+        let sumDailyRates = 0;
+
+        const activeCount = state.employees.filter(e => e.active).length;
+
+        dateKeys.forEach(dk => {
+          const dayRec = state.records[dk];
+          if (dayRec && Object.keys(dayRec).length > 0) {
+            recordedDays++;
+            let dayWorked = 0;
+            Object.values(dayRec).forEach(r => {
+              if (r.status !== 'none') dayWorked++;
+            });
+            const denom = Math.max(activeCount, dayWorked, 1);
+            sumDailyRates += (dayWorked / denom) * 100;
+          }
+        });
+
+        const rows = staffList.map(emp => {
+          let units = 0;
+          let full = 0;
+          let am = 0;
+          let pm = 0;
+          let otSum = 0;
+          const cells = dateKeys.map(dk => {
+            const rec = getRecord(dk, emp.id);
+            if (rec.status === 'full') { units += 1; full++; }
+            else if (rec.status === 'am') { units += 0.5; am++; }
+            else if (rec.status === 'pm') { units += 0.5; pm++; }
+            otSum += Number(rec.ot) || 0;
+            return { date: dk, ...rec };
+          });
+          monthTotalUnits += units;
+          monthTotalFull += full;
+          monthTotalHalf += (am + pm);
+          monthTotalOT += otSum;
+          return { emp, cells, units, full, am, pm, otSum };
+        });
+
+        const avgRate = recordedDays > 0 ? sumDailyRates / recordedDays : 0;
+
+        return {
+          y, m, daysInMonth, dateKeys, rows,
+          monthTotalUnits, monthTotalFull, monthTotalHalf, monthTotalOT, recordedDays, avgRate
+        };
+      }
+
+      // Render Monthly Tab
+      function renderMonthly() {
+        document.getElementById('monthInput').value = currentMonth;
+        const data = getMonthData(currentMonth);
+        const sitePrefix = state.settings.siteName ? `${state.settings.siteName} — ` : '';
+        document.getElementById('monthlyTableTitle').textContent = `${sitePrefix}${data.y}年${data.m}月 出席總表`;
+
+        const uStr = data.monthTotalUnits % 1 === 0 ? data.monthTotalUnits : data.monthTotalUnits.toFixed(1);
+        document.getElementById('mKpiUnits').textContent = `${uStr} 工`;
+        document.getElementById('mKpiDetail').textContent = `全日 ${data.monthTotalFull}｜半日 ${data.monthTotalHalf}`;
+        document.getElementById('mKpiOT').textContent = `${data.monthTotalOT} 小時`;
+        document.getElementById('mKpiDays').textContent = `${data.recordedDays} 日`;
+        document.getElementById('mKpiAvgRate').textContent = `平均出席率 ${data.avgRate % 1 === 0 ? data.avgRate.toFixed(0) : data.avgRate.toFixed(1)}%`;
+        document.getElementById('mKpiStaff').textContent = `${data.rows.length} 人`;
+
+        const table = document.getElementById('monthlyMatrixTable');
+        if (data.rows.length === 0) {
+          table.innerHTML = `<tr><td class="p-8 text-slate-500 text-sm">暫無員工資料，請先新增員工。</td></tr>`;
+          return;
+        }
+
+        const theadCols = data.dateKeys.map((dk, idx) => {
+          const dayNum = idx + 1;
+          const wd = parseDateStr(dk).getDay();
+          const isWeekend = wd === 0 || wd === 6;
+          return `<th class="border-b border-r border-slate-200 px-1 py-2 min-w-[46px] ${isWeekend ? 'bg-slate-100/80 text-rose-600' : 'bg-slate-50 text-slate-600'}">
+            <div class="font-bold">${dayNum}</div>
+            <div class="text-[10px] font-normal">${WEEKDAYS_ZH[wd]}</div>
+          </th>`;
+        }).join('');
+
+        const tbodyRows = data.rows.map(row => {
+          const cellsHtml = row.cells.map(c => {
+            let content = '<span class="text-slate-300">-</span>';
+            let tdBg = 'hover:bg-indigo-50/60';
+            if (c.status === 'full') {
+              tdBg = 'bg-emerald-50/70 hover:bg-emerald-100/80';
+              content = `<div class="font-bold text-emerald-700 leading-tight">全日</div>`;
+            } else if (c.status === 'am') {
+              tdBg = 'bg-sky-50/80 hover:bg-sky-100/80';
+              content = `<div class="font-bold text-sky-700 leading-tight">上午</div>`;
+            } else if (c.status === 'pm') {
+              tdBg = 'bg-purple-50/80 hover:bg-purple-100/80';
+              content = `<div class="font-bold text-purple-700 leading-tight">下午</div>`;
+            }
+            if (c.ot > 0) {
+              content += `<div class="mt-0.5 inline-block px-1 rounded bg-amber-100 text-amber-800 font-bold text-[10px] leading-tight">OT${c.ot}</div>`;
+            }
+            return `<td data-jump-date="${c.date}" class="border-b border-r border-slate-100 px-0.5 py-1.5 cursor-pointer transition align-middle ${tdBg}" title="${c.date} ${escapeHtml(row.emp.name)}">${content}</td>`;
+          }).join('');
+
+          const empUnits = row.units % 1 === 0 ? row.units : row.units.toFixed(1);
+          return `
+            <tr>
+              <td class="sticky-col-left bg-white border-b border-r border-slate-200 px-3 py-2 text-left font-bold text-slate-800 whitespace-nowrap shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">
+                ${escapeHtml(row.emp.name)}${row.emp.active ? '' : '<span class="ml-1 text-[10px] text-slate-400 font-normal">(停用)</span>'}
+              </td>
+              ${cellsHtml}
+              <td class="border-b border-r border-slate-200 px-2 py-2 bg-emerald-50/40 font-bold text-emerald-700 whitespace-nowrap">${empUnits}</td>
+              <td class="sticky-col-right bg-amber-50/50 border-b border-slate-200 px-2 py-2 font-bold text-amber-700 whitespace-nowrap shadow-[-2px_0_4px_-2px_rgba(0,0,0,0.06)]">${row.otSum > 0 ? `${row.otSum}h` : '-'}</td>
+            </tr>
+          `;
+        }).join('');
+
+        table.innerHTML = `
+          <thead>
+            <tr>
+              <th class="sticky-col-left bg-slate-50 border-b border-r border-slate-200 px-3 py-2 text-left font-bold text-slate-700 min-w-[96px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">員工</th>
+              ${theadCols}
+              <th class="bg-emerald-50 border-b border-r border-slate-200 px-2 py-2 font-bold text-emerald-800 min-w-[56px]">總工數</th>
+              <th class="sticky-col-right bg-amber-50 border-b border-slate-200 px-2 py-2 font-bold text-amber-800 min-w-[56px] shadow-[-2px_0_4px_-2px_rgba(0,0,0,0.06)]">總OT</th>
+            </tr>
+          </thead>
+          <tbody>${tbodyRows}</tbody>
+        `;
+      }
+
+      // Render Staff & Settings Tab
+      function renderStaff() {
+        document.getElementById('siteNameInput').value = state.settings.siteName || '';
+        document.getElementById('msgFooterInput').value = state.settings.msgFooter || '';
+
+        const listEl = document.getElementById('staffManageList');
+        if (state.employees.length === 0) {
+          listEl.innerHTML = `<div class="p-6 text-center text-sm text-slate-500">暫未有員工，請喺上面輸入姓名新增。</div>`;
+          return;
+        }
+
+        listEl.innerHTML = state.employees.map(emp => {
+          return `
+            <div class="px-4 py-3 flex items-center justify-between gap-2 bg-white hover:bg-slate-50/70 transition">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-8 h-8 rounded-full ${emp.active ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-400'} font-bold text-xs flex items-center justify-center shrink-0">
+                  ${escapeHtml(emp.name.slice(0, 1))}
+                </span>
+                <div class="min-w-0">
+                  <div class="font-semibold text-sm ${emp.active ? 'text-slate-800' : 'text-slate-400 line-through'} truncate">${escapeHtml(emp.name)}</div>
+                  <div class="text-[11px] ${emp.active ? 'text-emerald-600' : 'text-slate-400'}">${emp.active ? '在職（顯示於每日登記）' : '已停用（保留月表歷史）'}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-staff-action="rename" data-id="${escapeHtml(emp.id)}" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-100 transition">改名</button>
+                <button type="button" data-staff-action="toggle" data-id="${escapeHtml(emp.id)}" class="px-2.5 py-1 rounded-lg border ${emp.active ? 'border-amber-200 text-amber-700 bg-amber-50 hover:bg-amber-100' : 'border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'} text-xs font-medium transition">${emp.active ? '停用' : '啟用'}</button>
+                <button type="button" data-staff-action="delete" data-id="${escapeHtml(emp.id)}" class="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 text-xs font-medium transition">刪除</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderAll() {
+        renderHeader();
+        if (currentTab === 'daily') renderDaily();
+        else if (currentTab === 'monthly') renderMonthly();
+        else if (currentTab === 'staff') renderStaff();
+      }
+
+      // Export CSV (UTF-8 BOM for Excel Chinese compatibility)
+      function exportMonthlyCsv() {
+        const data = getMonthData(currentMonth);
+        const csvEscape = val => {
+          const s = String(val ?? '');
+          if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+            return '"' + s.replace(/"/g, '""') + '"';
+          }
+          return s;
+        };
+
+        const header = ['員工姓名', ...data.dateKeys.map((dk, i) => `${data.m}/${i + 1}(${WEEKDAYS_ZH[parseDateStr(dk).getDay()]})`), '全日日數', '上午半日', '下午半日', '總工數', '總OT小時'];
+        const lines = [header.map(csvEscape).join(',')];
+
+        data.rows.forEach(row => {
+          const dayVals = row.cells.map(c => {
+            if (c.status === 'none') return '';
+            const s = statusToLabel(c.status);
+            return c.ot > 0 ? `${s} OT${c.ot}` : s;
+          });
+          const empUnits = row.units % 1 === 0 ? row.units : row.units.toFixed(1);
+          lines.push([
+            row.emp.name,
+            ...dayVals,
+            row.full,
+            row.am,
+            row.pm,
+            empUnits,
+            row.otSum
+          ].map(csvEscape).join(','));
+        });
+
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const sitePart = state.settings.siteName ? `_${state.settings.siteName}` : '';
+        a.download = `出席紀錄${sitePart}_${currentMonth}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('已匯出 Excel (CSV) 檔案');
+      }
+
+      // Copy monthly text summary
+      function copyMonthlySummary() {
+        const data = getMonthData(currentMonth);
+        const lines = [`【${data.y}年${data.m}月 出席與OT月結】`];
+        if (state.settings.siteName) lines.push(`地點：${state.settings.siteName}`);
+        const totalU = data.monthTotalUnits % 1 === 0 ? data.monthTotalUnits : data.monthTotalUnits.toFixed(1);
+        lines.push(`全月總工數：${totalU} 工｜總OT：${data.monthTotalOT} 小時｜有紀錄：${data.recordedDays} 日`);
+        lines.push('');
+
+        if (data.rows.length === 0) {
+          lines.push('（暫無員工紀錄）');
+        } else {
+          data.rows.forEach(row => {
+            const u = row.units % 1 === 0 ? row.units : row.units.toFixed(1);
+            const parts = [];
+            if (row.full) parts.push(`全日${row.full}日`);
+            if (row.am) parts.push(`上午${row.am}次`);
+            if (row.pm) parts.push(`下午${row.pm}次`);
+            const detail = parts.length ? parts.join('、') : '無出席';
+            const otStr = row.otSum > 0 ? `｜OT共${row.otSum}小時` : '';
+            lines.push(`・${row.emp.name}：${u}工（${detail}）${otStr}`);
+          });
+        }
+        copyText(lines.join('\n'), '已複製月結摘要訊息');
+      }
+
+      // Event Listeners
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('goToStaffBtn').addEventListener('click', () => switchTab('staff'));
+
+      // Daily date controls
+      document.getElementById('dailyDateInput').addEventListener('change', e => {
+        if (e.target.value) {
+          currentDate = e.target.value;
+          currentMonth = currentDate.slice(0, 7);
+          renderDaily();
+        }
+      });
+      document.getElementById('prevDayBtn').addEventListener('click', () => {
+        currentDate = shiftDate(currentDate, -1);
+        currentMonth = currentDate.slice(0, 7);
+        renderDaily();
+      });
+      document.getElementById('nextDayBtn').addEventListener('click', () => {
+        currentDate = shiftDate(currentDate, 1);
+        currentMonth = currentDate.slice(0, 7);
+        renderDaily();
+      });
+      document.getElementById('todayBtn').addEventListener('click', () => {
+        currentDate = getTodayStr();
+        currentMonth = currentDate.slice(0, 7);
+        renderDaily();
+      });
+
+      document.getElementById('markAllFullBtn').addEventListener('click', () => {
+        const activeStaff = state.employees.filter(e => e.active);
+        if (!activeStaff.length) return;
+        activeStaff.forEach(emp => {
+          const prev = getRecord(currentDate, emp.id);
+          setRecord(currentDate, emp.id, { status: 'full', ot: prev.ot || 0 });
+        });
+        renderDaily();
+        showToast('已將全部在職員工設為全日');
+      });
+
+      document.getElementById('clearDayBtn').addEventListener('click', () => {
+        openConfirm('清空當日紀錄', `確定要清空 ${formatDateZh(currentDate)} 嘅所有出席與 OT 紀錄？`, () => {
+          delete state.records[currentDate];
+          saveState();
+          renderDaily();
+          showToast('已清空當日紀錄');
+        });
+      });
+
+      // Delegated clicks for daily employee status & OT buttons
+      document.getElementById('dailyEmployeeList').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const empId = btn.dataset.emp;
+        const val = btn.dataset.val;
+        if (action === 'status') {
+          setRecord(currentDate, empId, { status: val });
+          renderDaily();
+        } else if (action === 'ot') {
+          const rec = getRecord(currentDate, empId);
+          if (rec.status === 'none') return;
+          setRecord(currentDate, empId, { ot: Number(val) });
+          renderDaily();
+        }
+      });
+
+      document.getElementById('optIncludeAbsent').addEventListener('change', e => {
+        state.settings.includeAbsent = e.target.checked;
+        saveState();
+        renderDaily();
+      });
+      document.getElementById('optIncludeRate').addEventListener('change', e => {
+        state.settings.includeRate = e.target.checked;
+        saveState();
+        renderDaily();
+      });
+
+      document.getElementById('copyMessageBtn').addEventListener('click', () => {
+        copyText(document.getElementById('generatedMessage').value, '已複製出糧訊息！');
+      });
+
+      // Monthly controls
+      document.getElementById('monthInput').addEventListener('change', e => {
+        if (e.target.value) {
+          currentMonth = e.target.value;
+          renderMonthly();
+        }
+      });
+      document.getElementById('prevMonthBtn').addEventListener('click', () => {
+        currentMonth = shiftMonth(currentMonth, -1);
+        renderMonthly();
+      });
+      document.getElementById('nextMonthBtn').addEventListener('click', () => {
+        currentMonth = shiftMonth(currentMonth, 1);
+        renderMonthly();
+      });
+      document.getElementById('exportCsvBtn').addEventListener('click', exportMonthlyCsv);
+      document.getElementById('copyMonthlyMsgBtn').addEventListener('click', copyMonthlySummary);
+      document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+      // Click cell in monthly table to jump to that date
+      document.getElementById('monthlyMatrixTable').addEventListener('click', e => {
+        const td = e.target.closest('td[data-jump-date]');
+        if (!td) return;
+        currentDate = td.dataset.jumpDate;
+        switchTab('daily');
+      });
+
+      // Staff add
+      document.getElementById('addStaffForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const input = document.getElementById('newStaffName');
+        const name = input.value.trim();
+        if (!name) return;
+        const newEmp = {
+          id: 'emp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name,
+          active: true
+        };
+        state.employees.push(newEmp);
+        saveState();
+        input.value = '';
+        renderStaff();
+        showToast(`已新增員工「${name}」`);
+      });
+
+      // Staff manage actions
+      document.getElementById('staffManageList').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-staff-action]');
+        if (!btn) return;
+        const action = btn.dataset.staffAction;
+        const id = btn.dataset.id;
+        const emp = state.employees.find(x => x.id === id);
+        if (!emp) return;
+
+        if (action === 'toggle') {
+          emp.active = !emp.active;
+          saveState();
+          renderStaff();
+          showToast(emp.active ? `已啟用「${emp.name}」` : `已停用「${emp.name}」`);
+        } else if (action === 'rename') {
+          pendingRenameId = id;
+          const rInput = document.getElementById('renameInput');
+          rInput.value = emp.name;
+          document.getElementById('renameModal').classList.remove('hidden');
+          rInput.focus();
+        } else if (action === 'delete') {
+          openConfirm('刪除員工', `確定要永久刪除「${emp.name}」？該員工嘅過往紀錄亦會一併移除。如果只想日後唔點名，建議撳「停用」。`, () => {
+            state.employees = state.employees.filter(x => x.id !== id);
+            Object.keys(state.records).forEach(dk => {
+              if (state.records[dk] && state.records[dk][id]) {
+                delete state.records[dk][id];
+                if (Object.keys(state.records[dk]).length === 0) delete state.records[dk];
+              }
+            });
+            saveState();
+            renderStaff();
+            showToast(`已刪除「${emp.name}」`);
+          });
+        }
+      });
+
+      // Rename modal
+      document.getElementById('renameCancelBtn').addEventListener('click', () => {
+        pendingRenameId = null;
+        document.getElementById('renameModal').classList.add('hidden');
+      });
+      document.getElementById('renameSaveBtn').addEventListener('click', () => {
+        if (!pendingRenameId) return;
+        const val = document.getElementById('renameInput').value.trim();
+        if (!val) return;
+        const emp = state.employees.find(x => x.id === pendingRenameId);
+        if (emp) {
+          emp.name = val;
+          saveState();
+          renderStaff();
+          showToast('已更新員工姓名');
+        }
+        pendingRenameId = null;
+        document.getElementById('renameModal').classList.add('hidden');
+      });
+
+      // Settings save
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        state.settings.siteName = document.getElementById('siteNameInput').value.trim();
+        state.settings.msgFooter = document.getElementById('msgFooterInput').value.trim();
+        saveState();
+        renderHeader();
+        showToast('已儲存設定');
+      });
+
+      // Export JSON backup
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `出席紀錄備份_${getTodayStr()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('已下載 JSON 備份');
+      });
+
+      // Import JSON backup
+      document.getElementById('importJsonInput').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!parsed || !Array.isArray(parsed.employees) || typeof parsed.records !== 'object') {
+              showToast('備份檔格式不正確');
+              return;
+            }
+            openConfirm('匯入備份', '匯入後會覆蓋現有所有員工同出席紀錄，確定要繼續嗎？', () => {
+              const def = defaultState();
+              state = {
+                employees: parsed.employees,
+                records: parsed.records || {},
+                settings: { ...def.settings, ...(parsed.settings || {}) }
+              };
+              saveState();
+              renderAll();
+              showToast('已成功還原備份資料');
+            });
+          } catch (err) {
+            showToast('無法讀取備份檔，請確認係 JSON 檔案');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      // Reset all data
+      document.getElementById('resetAllBtn').addEventListener('click', () => {
+        openConfirm('清空全部資料', '確定要清空所有員工名單同歷史出席紀錄？此操作無法復原，建議先下載備份。', () => {
+          state = {
+            employees: [],
+            records: {},
+            settings: {
+              siteName: '',
+              msgFooter: '以上資料供出糧核對，如有錯漏請告知。',
+              includeAbsent: true,
+              includeRate: true
+            }
+          };
+          saveState();
+          renderAll();
+          showToast('已清空全部資料');
+        });
+      });
+
+      // Confirm modal buttons
+      document.getElementById('modalCancelBtn').addEventListener('click', closeConfirm);
+      document.getElementById('modalConfirmBtn').addEventListener('click', () => {
+        const fn = pendingConfirmAction;
+        closeConfirm();
+        if (typeof fn === 'function') fn();
+      });
+
+      // Close modals on backdrop click
+      document.getElementById('confirmModal').addEventListener('click', e => {
+        if (e.target.id === 'confirmModal') closeConfirm();
+      });
+      document.getElementById('renameModal').addEventListener('click', e => {
+        if (e.target.id === 'renameModal') {
+          pendingRenameId = null;
+          document.getElementById('renameModal').classList.add('hidden');
+        }
+      });
+
+      // Initialize
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
